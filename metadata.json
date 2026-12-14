@@ -1,0 +1,6 @@
+{
+  "name": "AI 답변 노출 추적 포탈",
+  "description": "고객사별 AI 검색 답변 내 브랜드·경쟁사 언급 및 인용 추이를 매달 추적하고 분석하는 컨설턴트용 포탈",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
