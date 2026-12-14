@@ -3,12 +3,14 @@ import type { Citation, Sentiment } from '../types/portal';
 export class GeminiApiClientError extends Error {
   status: number;
   isRateLimit: boolean;
+  detail?: string;
 
-  constructor(message: string, status: number, isRateLimit = false) {
+  constructor(message: string, status: number, isRateLimit = false, detail?: string) {
     super(message);
     this.name = 'GeminiApiClientError';
     this.status = status;
     this.isRateLimit = isRateLimit;
+    this.detail = detail;
   }
 }
 
@@ -36,7 +38,8 @@ export async function askGeminiWithSearch(
     throw new GeminiApiClientError(
       data.error || `요청 실패 (HTTP ${response.status})`,
       response.status,
-      Boolean(data.isRateLimit) || response.status === 429
+      Boolean(data.isRateLimit) || response.status === 429,
+      typeof data.detail === 'string' ? data.detail : undefined
     );
   }
 

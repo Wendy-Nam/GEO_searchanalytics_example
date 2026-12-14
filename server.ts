@@ -80,6 +80,7 @@ function parseGeminiError(err: unknown): {
   status: number;
   isRateLimit: boolean;
   message: string;
+  detail?: string;
 } {
   const rawMessage =
     err instanceof Error
@@ -90,6 +91,11 @@ function parseGeminiError(err: unknown): {
   const anyErr = err as { status?: number; code?: number; statusCode?: number } | null;
   const code = anyErr?.status || anyErr?.code || anyErr?.statusCode || 500;
 
+  // Never leak any key-like strings
+  const safeDetail = rawMessage
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED]')
+    .slice(0, 260);
+
   const is429 =
     code === 429 ||
     rawMessage.includes('429') ||
@@ -98,10 +104,13 @@ function parseGeminiError(err: unknown): {
     rawMessage.toLowerCase().includes('rate limit');
 
   if (is429) {
+    const retryMatch = rawMessage.match(/retry(?:\s+in|\s*Delay["':\s]+)\s*([0-9.]+)\s*s/i);
+    const retryHint = retryMatch ? ` (약 ${Math.ceil(Number(retryMatch[1]))}초 후 재시도 가능)` : '';
     return {
       status: 429,
       isRateLimit: true,
-      message: '할당량 초과: 나중에 이어서 실행',
+      message: `할당량 초과: 나중에 이어서 실행${retryHint}`,
+      detail: safeDetail,
     };
   }
 
@@ -115,6 +124,7 @@ function parseGeminiError(err: unknown): {
       isRateLimit: false,
       message:
         'Gemini API 키 권한 또는 유효성에 문제가 있습니다. Settings > Secrets 패널에서 API 키를 확인해 주세요.',
+      detail: safeDetail,
     };
   }
 
@@ -123,14 +133,16 @@ function parseGeminiError(err: unknown): {
       status: 404,
       isRateLimit: false,
       message:
-        '선택한 모델을 찾을 수 없습니다. 고객사 설정에서 지원되는 모델(gemini-4-hydrogen 등)을 선택해 주세요.',
+        '선택한 모델을 찾을 수 없습니다. 고객사 설정에서 지원되는 모델(gemini-4-hydrogen 또는 gemini-3.5-flash-lite)을 선택해 주세요.',
+      detail: safeDetail,
     };
   }
 
   return {
     status: typeof code === 'number' && code >= 400 && code < 600 ? code : 500,
     isRateLimit: false,
-    message: rawMessage,
+    message: safeDetail,
+    detail: safeDetail,
   };
 }
 
@@ -189,8 +201,10 @@ async function startServer() {
       });
     } catch (err) {
       const parsed = parseGeminiError(err);
+      console.error('[gemini/ask error]', parsed.status, parsed.detail);
       res.status(parsed.status).json({
         error: parsed.message,
+        detail: parsed.detail,
         isRateLimit: parsed.isRateLimit,
       });
     }

@@ -598,10 +598,11 @@ export default function App() {
 
           const is429 = err instanceof GeminiApiClientError && err.isRateLimit;
           if (is429) {
+            const detailHint = err.detail ? ` — 원본 응답: ${err.detail}` : '';
             await persistRun({
               ...runRecord,
               status: 'paused',
-              note: '할당량 초과: 나중에 이어서 실행',
+              note: `${err.message} (무료 API 키는 Google 검색 그라운딩 분당/일일 한도가 낮습니다. 잠시 후 이어하기하거나, 고객사 설정에서 Gemini 3.5 Flash Lite로 변경하거나, Settings > Secrets에서 결제 연동 API 키를 선택해 주세요.)${detailHint}`,
             });
             return;
           }
